@@ -3,45 +3,10 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>Lista de Compras Supermercado - v3.2 (Firebase)</title>
+  <title>Lista de Compras Supermercado - v3.4 (Google Auth)</title>
 
-  <!-- 
-  ==========================================================================
-  APLICACIÓN: Lista de Compras para Supermercado (SuperLista) - FNZ_DB
-  VERSIÓN: 3.2.0 (Con Firebase Firestore Integration)
-  FECHA: 9 Noviembre 2026
-  ==========================================================================
-  -->
-
-  <!-- 
-  ==========================================================================
-  APLICACIÓN: Lista de Compras para Supermercado (SuperLista)
-  VERSIÓN: 3.1.0
-  FECHA: 27 Septiembre 2026
-  
-  MEJORAS Y CARACTERÍSTICAS EN ESTA VERSIÓN:
-  1. Exportar e Importar Datos (JSON): Permite descargar un respaldo completo
-     de la lista en un archivo .json y cargarlo en cualquier otro dispositivo
-     o navegador para transferir tus artículos fácilmente.
-  2. Preservación de Datos entre Actualizaciones: La app detecta y migra 
-     automáticamente la información guardada en versiones anteriores (v1/v2/v3)
-     sin sobrescribir ni borrar tus datos editados o existentes.
-  3. Reordenamiento Jerárquico de Pantalla:
-     - 1. Lista "Por Comprar" activa con filtro por supermercado en la cima.
-     - 2. Formulario "Incluir Nuevo Artículo" en la sección central.
-     - 3. "Historial de Ya Comprados" colapsable en la parte inferior.
-  4. Copiado / Duplicado Rápido: Botón directo (📋) para duplicar productos 
-     sin reescribir nombre, cantidad ni tienda.
-  5. Reutilización Directa desde Historial: Desmarca casillas o presiona "Reutilizar"
-     para mover productos del historial de vuelta a la lista por comprar.
-  6. Modo 100% Offline: Contiene estilos CSS embebidos de respaldo. Funciona 
-     perfectamente sin conexión a internet desde el almacenamiento del móvil.
-  ==========================================================================
-  -->
-  
-  <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
-  
+
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
     body { background-color: #f3f4f6; color: #1f2937; padding-bottom: 30px; }
@@ -57,128 +22,159 @@
 </head>
 <body class="bg-gray-100 text-gray-800 min-h-screen pb-12">
 
-  <!-- Header -->
-  <header class="bg-emerald-600 text-white p-4 shadow-md sticky top-0 z-30">
-    <div class="max-w-md mx-auto flex justify-between items-center">
-      <h1 class="text-xl font-bold flex items-center gap-2">
-        🛒 SuperLista <span class="text-xs bg-emerald-800 text-emerald-100 px-2 py-0.5 rounded-full font-normal">FNZ_DB</span>
-      </h1>
-      <span id="sync-status" class="text-xs bg-emerald-700 px-2.5 py-1 rounded-full font-medium">Conectando...</span>
-    </div>
-  </header>
+  <!-- ===================== PANTALLA DE LOGIN (GOOGLE) ===================== -->
+  <div id="login-screen" class="fixed inset-0 bg-gray-100 flex items-center justify-center p-4 z-50">
+    <div class="bg-white rounded-xl shadow-md p-6 w-full max-w-sm text-center">
+      <h1 class="text-2xl font-bold mb-1">🛒 SuperLista</h1>
+      <p class="text-xs text-gray-500 mb-6">Inicia sesión para acceder a tu lista</p>
 
-  <main class="max-w-md mx-auto p-3 space-y-4 container-fallback">
-
-    <!-- 1. SECCIÓN: LISTA DE POR COMPRAR -->
-    <section class="bg-white rounded-xl shadow-sm p-4 card-fallback border border-gray-100">
-      <div class="flex justify-between items-center mb-3">
-        <h2 class="text-lg font-bold text-gray-800 flex items-center gap-2">
-          📋 Por Comprar
-          <span id="active-count" class="bg-emerald-100 text-emerald-800 text-xs px-2 py-0.5 rounded-full font-bold">0</span>
-        </h2>
-      </div>
-
-      <!-- Filtro por Supermercado -->
-      <div class="mb-4">
-        <label class="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5">Filtrar por Supermercado:</label>
-        <div id="store-filters" class="flex flex-wrap gap-1.5"></div>
-      </div>
-
-      <!-- Lista de Artículos Activos -->
-      <div id="pending-list" class="space-y-2"></div>
-
-      <div id="empty-pending" class="text-center py-6 text-gray-400 hidden">
-        <p class="text-sm">No hay productos pendientes en esta lista.</p>
-      </div>
-    </section>
-
-    <!-- 2. SECCIÓN: INCLUIR NUEVO ARTÍCULO -->
-    <section class="bg-white rounded-xl shadow-sm p-4 card-fallback border border-gray-100">
-      <h2 class="text-lg font-bold text-gray-800 mb-3 flex items-center gap-2">
-        ➕ Incluir Nuevo Artículo
-      </h2>
-      <form id="item-form" onsubmit="window.handleFormSubmit(event)" class="space-y-3">
-        <input type="hidden" id="editing-id" value="">
-
-        <div>
-          <label class="block text-xs font-semibold text-gray-600 mb-1">Nombre del artículo *</label>
-          <input type="text" id="item-name" required placeholder="Ej. Leche descremada" class="input-fallback w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:outline-none">
-        </div>
-
-        <div class="grid grid-cols-2 gap-2">
-          <div>
-            <label class="block text-xs font-semibold text-gray-600 mb-1">Cantidad estimada</label>
-            <input type="text" id="item-qty" placeholder="Ej. 2 cajas" class="input-fallback w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:outline-none">
-          </div>
-          <div>
-            <label class="block text-xs font-semibold text-gray-600 mb-1">Supermercado</label>
-            <input type="text" id="item-store" list="store-suggestions" placeholder="Ej. Auto Mercado" class="input-fallback w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:outline-none">
-            <datalist id="store-suggestions">
-              <option value="Walmart">
-              <option value="Auto Mercado">
-              <option value="Pali">
-              <option value="Masxmenos">
-              <option value="Pricesmart">
-            </datalist>
-          </div>
-        </div>
-
-        <div class="flex gap-2 pt-1">
-          <button type="submit" id="btn-save" class="btn-fallback btn-primary flex-1 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-lg shadow-sm transition-colors text-sm">
-            Guardar Producto
-          </button>
-          <button type="button" id="btn-cancel" onclick="window.resetForm()" class="btn-fallback btn-secondary hidden py-2.5 bg-gray-200 hover:bg-gray-300 text-gray-700 font-semibold rounded-lg transition-colors text-sm">
-            Cancelar
-          </button>
-        </div>
-      </form>
-    </section>
-
-    <!-- 3. SECCIÓN: HISTORIAL DE COMPRADOS -->
-    <section class="bg-white rounded-xl shadow-sm card-fallback border border-gray-100 overflow-hidden">
-      <button onclick="window.toggleCompletedSection()" class="w-full p-4 flex justify-between items-center bg-gray-50 hover:bg-gray-100 text-left transition-colors">
-        <span class="font-bold text-gray-700 flex items-center gap-2">
-          ✅ Ya Comprados / Historial
-          <span id="completed-count" class="bg-gray-200 text-gray-700 text-xs px-2 py-0.5 rounded-full font-bold">0</span>
-        </span>
-        <span id="toggle-icon" class="text-gray-500 font-bold text-sm">▼ Mostrar</span>
+      <!-- Botón oficial de Google -->
+      <button id="btn-google-login" onclick="window.handleGoogleLogin()"
+              class="w-full flex items-center justify-center gap-3 bg-white border border-gray-300 hover:bg-gray-50 text-gray-700 font-semibold py-2.5 rounded-lg shadow-sm transition-colors text-sm">
+        <svg class="w-5 h-5" viewBox="0 0 48 48" aria-hidden="true">
+          <path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3c-1.6 4.6-5.9 8-11.3 8-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.1 8 3l5.7-5.7C34.9 6.1 29.8 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.3-.4-3.5z"/>
+          <path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 18.9 12 24 12c3.1 0 5.8 1.1 8 3l5.7-5.7C34.9 6.1 29.8 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/>
+          <path fill="#4CAF50" d="M24 44c5.8 0 11-2.2 14.9-5.8l-6.9-5.8c-2.1 1.5-4.8 2.4-8 2.4-5.4 0-9.9-3.4-11.5-8.1l-6.6 5.1C9.5 39.6 16.2 44 24 44z"/>
+          <path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.1-4.1 5.5l6.9 5.8C41.9 36.2 44 30.5 44 24c0-1.3-.1-2.3-.4-3.5z"/>
+        </svg>
+        Continuar con Google
       </button>
 
-      <div id="completed-container" class="p-4 border-t border-gray-100 hidden">
-        <p class="text-xs text-gray-500 mb-3">Puedes desmarcar cualquier ítem o presionar "Reutilizar" para moverlo de nuevo.</p>
-        <div id="completed-list" class="space-y-2"></div>
-        <div id="empty-completed" class="text-center py-4 text-gray-400 hidden">
-          <p class="text-sm">No hay productos en el historial.</p>
+      <p id="login-error" class="text-xs text-red-600 mt-3 hidden"></p>
+    </div>
+  </div>
+
+  <!-- ===================== APLICACIÓN PRINCIPAL ===================== -->
+  <div id="app-screen" class="hidden">
+
+    <header class="bg-emerald-600 text-white p-4 shadow-md sticky top-0 z-30">
+      <div class="max-w-md mx-auto flex justify-between items-center gap-2">
+        <h1 class="text-lg font-bold flex items-center gap-2">
+          🛒 SuperLista
+          <span class="text-xs bg-emerald-800 text-emerald-100 px-2 py-0.5 rounded-full font-normal">FNZ_DB</span>
+        </h1>
+        <div class="flex items-center gap-2 min-w-0">
+          <span id="user-email" class="text-xs text-emerald-100 truncate max-w-[120px]" title=""></span>
+          <span id="sync-status" class="text-xs bg-emerald-700 px-2.5 py-1 rounded-full font-medium whitespace-nowrap">Conectando...</span>
+          <button onclick="window.handleLogout()" title="Cerrar sesión"
+                  class="text-xs bg-emerald-800 hover:bg-emerald-900 px-2 py-1 rounded-full font-medium whitespace-nowrap">
+            Salir
+          </button>
         </div>
       </div>
-    </section>
+    </header>
 
-    <!-- 4. SECCIÓN: RESPALDO Y TRANSFERENCIA DE DATOS (JSON) -->
-    <section class="bg-white rounded-xl shadow-sm p-4 card-fallback border border-gray-100">
-      <h2 class="text-sm font-bold text-gray-700 mb-2 flex items-center gap-2">
-        💾 Copia de Seguridad y Transferencia (JSON)
-      </h2>
-      
-      <div class="grid grid-cols-2 gap-2">
-        <button onclick="window.exportDataJSON()" class="btn-fallback bg-blue-600 hover:bg-blue-700 text-white text-xs py-2 rounded-lg font-semibold flex items-center justify-center gap-1">
-          📥 Exportar a JSON
+    <main class="max-w-md mx-auto p-3 space-y-4 container-fallback">
+
+      <!-- 1. POR COMPRAR -->
+      <section class="bg-white rounded-xl shadow-sm p-4 card-fallback border border-gray-100">
+        <div class="flex justify-between items-center mb-3">
+          <h2 class="text-lg font-bold text-gray-800 flex items-center gap-2">
+            📋 Por Comprar
+            <span id="active-count" class="bg-emerald-100 text-emerald-800 text-xs px-2 py-0.5 rounded-full font-bold">0</span>
+          </h2>
+        </div>
+
+        <div class="mb-4">
+          <label class="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5">Filtrar por Supermercado:</label>
+          <div id="store-filters" class="flex flex-wrap gap-1.5"></div>
+        </div>
+
+        <div id="pending-list" class="space-y-2"></div>
+
+        <div id="empty-pending" class="text-center py-6 text-gray-400 hidden">
+          <p class="text-sm">No hay productos pendientes en esta lista.</p>
+        </div>
+      </section>
+
+      <!-- 2. NUEVO ARTÍCULO -->
+      <section class="bg-white rounded-xl shadow-sm p-4 card-fallback border border-gray-100">
+        <h2 class="text-lg font-bold text-gray-800 mb-3 flex items-center gap-2">
+          ➕ Incluir Nuevo Artículo
+        </h2>
+        <form id="item-form" onsubmit="window.handleFormSubmit(event)" class="space-y-3">
+          <input type="hidden" id="editing-id" value="">
+
+          <div>
+            <label class="block text-xs font-semibold text-gray-600 mb-1">Nombre del artículo *</label>
+            <input type="text" id="item-name" required placeholder="Ej. Leche descremada" class="input-fallback w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-xs font-semibold text-gray-600 mb-1">Cantidad estimada</label>
+              <input type="text" id="item-qty" placeholder="Ej. 2 cajas" class="input-fallback w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-gray-600 mb-1">Supermercado</label>
+              <input type="text" id="item-store" list="store-suggestions" placeholder="Ej. Auto Mercado" class="input-fallback w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+              <datalist id="store-suggestions">
+                <option value="Walmart">
+                <option value="Auto Mercado">
+                <option value="Pali">
+                <option value="Masxmenos">
+                <option value="Pricesmart">
+              </datalist>
+            </div>
+          </div>
+
+          <div class="flex gap-2 pt-1">
+            <button type="submit" id="btn-save" class="btn-fallback btn-primary flex-1 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-lg shadow-sm transition-colors text-sm">
+              Guardar Producto
+            </button>
+            <button type="button" id="btn-cancel" onclick="window.resetForm()" class="btn-fallback btn-secondary hidden py-2.5 bg-gray-200 hover:bg-gray-300 text-gray-700 font-semibold rounded-lg transition-colors text-sm">
+              Cancelar
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <!-- 3. HISTORIAL -->
+      <section class="bg-white rounded-xl shadow-sm card-fallback border border-gray-100 overflow-hidden">
+        <button onclick="window.toggleCompletedSection()" class="w-full p-4 flex justify-between items-center bg-gray-50 hover:bg-gray-100 text-left transition-colors">
+          <span class="font-bold text-gray-700 flex items-center gap-2">
+            ✅ Ya Comprados / Historial
+            <span id="completed-count" class="bg-gray-200 text-gray-700 text-xs px-2 py-0.5 rounded-full font-bold">0</span>
+          </span>
+          <span id="toggle-icon" class="text-gray-500 font-bold text-sm">▼ Mostrar</span>
         </button>
-        
-        <label class="btn-fallback bg-purple-600 hover:bg-purple-700 text-white text-xs py-2 rounded-lg font-semibold flex items-center justify-center gap-1 cursor-pointer text-center">
-          📤 Importar JSON
-          <input type="file" id="import-json-file" accept=".json" onchange="window.importDataJSON(event)" class="hidden">
-        </label>
-      </div>
-    </section>
 
-  </main>
+        <div id="completed-container" class="p-4 border-t border-gray-100 hidden">
+          <p class="text-xs text-gray-500 mb-3">Puedes desmarcar cualquier ítem o presionar "Reutilizar" para moverlo de nuevo.</p>
+          <div id="completed-list" class="space-y-2"></div>
+          <div id="empty-completed" class="text-center py-4 text-gray-400 hidden">
+            <p class="text-sm">No hay productos en el historial.</p>
+          </div>
+        </div>
+      </section>
 
-  <!-- Firebase Scripts (Modular SDK v10) -->
+      <!-- 4. JSON -->
+      <section class="bg-white rounded-xl shadow-sm p-4 card-fallback border border-gray-100">
+        <h2 class="text-sm font-bold text-gray-700 mb-2 flex items-center gap-2">
+          💾 Copia de Seguridad y Transferencia (JSON)
+        </h2>
+
+        <div class="grid grid-cols-2 gap-2">
+          <button onclick="window.exportDataJSON()" class="btn-fallback bg-blue-600 hover:bg-blue-700 text-white text-xs py-2 rounded-lg font-semibold flex items-center justify-center gap-1">
+            📥 Exportar a JSON
+          </button>
+
+          <label class="btn-fallback bg-purple-600 hover:bg-purple-700 text-white text-xs py-2 rounded-lg font-semibold flex items-center justify-center gap-1 cursor-pointer text-center">
+            📤 Importar JSON
+            <input type="file" id="import-json-file" accept=".json" onchange="window.importDataJSON(event)" class="hidden">
+          </label>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- Firebase SDK v10 -->
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
     import { getFirestore, collection, addDoc, updateDoc, deleteDoc, doc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+    import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 
-    // Your web app's Firebase configuration
     const firebaseConfig = {
       apiKey: "AIzaSyB62Ne9JxPxA23h9NJVseLuMGURsTp-hBk",
       authDomain: "fnz-db.firebaseapp.com",
@@ -188,52 +184,117 @@
       appId: "1:1005621440879:web:b61d1e028989a5de29b89a"
     };
 
-    let db;
     const COLLECTION_NAME = "shopping_lists";
+    let db = null;
+    let auth = null;
+    let unsubscribeSnapshot = null;
     let items = [];
     let currentFilter = 'ALL';
 
-    window.addEventListener('DOMContentLoaded', () => {
-      const statusBadge = document.getElementById('sync-status');
-      try {
-        const appInstance = initializeApp(firebaseConfig);
-        db = getFirestore(appInstance);
+    const loginScreen = document.getElementById('login-screen');
+    const appScreen   = document.getElementById('app-screen');
+    const loginError  = document.getElementById('login-error');
+    const statusBadge = document.getElementById('sync-status');
+    const userEmailEl = document.getElementById('user-email');
 
-        onSnapshot(collection(db, COLLECTION_NAME), (snapshot) => {
+    // Inicialización
+    const appInstance = initializeApp(firebaseConfig);
+    auth = getAuth(appInstance);
+    db   = getFirestore(appInstance);
+
+    // ========== LOGIN CON GOOGLE ==========
+    window.handleGoogleLogin = async function() {
+      loginError.classList.add('hidden');
+      const provider = new GoogleAuthProvider();
+      // Forzar selección de cuenta (útil si tienes varias sesiones de Google)
+      provider.setCustomParameters({ prompt: 'select_account' });
+
+      try {
+        await signInWithPopup(auth, provider);
+        // onAuthStateChanged hará el resto
+      } catch (err) {
+        console.error("Error login Google:", err);
+        if (err.code === 'auth/popup-blocked') {
+          loginError.innerText = "El navegador bloqueó la ventana emergente. Permite popups para este sitio.";
+        } else if (err.code === 'auth/popup-closed-by-user') {
+          loginError.innerText = "Cerraste la ventana antes de completar el inicio de sesión.";
+        } else {
+          loginError.innerText = "No se pudo iniciar sesión: " + (err.code || err.message);
+        }
+        loginError.classList.remove('hidden');
+      }
+    };
+
+    window.handleLogout = async function() {
+      try {
+        if (unsubscribeSnapshot) { unsubscribeSnapshot(); unsubscribeSnapshot = null; }
+        await signOut(auth);
+      } catch (err) {
+        console.error("Error al cerrar sesión:", err);
+      }
+    };
+
+    // ========== OBSERVADOR DE SESIÓN ==========
+    onAuthStateChanged(auth, (user) => {
+      if (user) {
+        loginScreen.classList.add('hidden');
+        appScreen.classList.remove('hidden');
+
+        // Mostrar email del usuario en el header
+        userEmailEl.innerText = user.email || '';
+        userEmailEl.title = user.email || '';
+
+        conectarFirestore();
+      } else {
+        loginScreen.classList.remove('hidden');
+        appScreen.classList.add('hidden');
+        if (unsubscribeSnapshot) { unsubscribeSnapshot(); unsubscribeSnapshot = null; }
+        items = [];
+        userEmailEl.innerText = '';
+        userEmailEl.title = '';
+      }
+    });
+
+    // ========== FIRESTORE ==========
+    function conectarFirestore() {
+      statusBadge.innerText = "Conectando...";
+      statusBadge.className = "text-xs bg-emerald-700 px-2.5 py-1 rounded-full font-medium";
+
+      unsubscribeSnapshot = onSnapshot(
+        collection(db, COLLECTION_NAME),
+        (snapshot) => {
           items = [];
           snapshot.forEach((docSnap) => {
-            items.push({
-              id: docSnap.id,
-              ...docSnap.data()
-            });
+            items.push({ id: docSnap.id, ...docSnap.data() });
           });
           statusBadge.innerText = "Conectado";
           statusBadge.className = "text-xs bg-emerald-800 px-2.5 py-1 rounded-full font-medium text-emerald-100";
           window.renderApp();
-        }, (error) => {
+        },
+        (error) => {
           console.error("Error en Firestore onSnapshot:", error);
-          statusBadge.innerText = "Error de Reglas";
+          if (error.code === 'permission-denied') {
+            statusBadge.innerText = "Sin permisos";
+          } else {
+            statusBadge.innerText = "Error de Reglas";
+          }
           statusBadge.className = "text-xs bg-red-700 px-2.5 py-1 rounded-full font-medium text-red-100";
-        });
+        }
+      );
+    }
 
-      } catch (e) {
-        console.error("Error al inicializar Firebase:", e);
-        statusBadge.innerText = "Error Config";
-        statusBadge.className = "text-xs bg-red-700 px-2.5 py-1 rounded-full font-medium text-red-100";
-      }
-    });
-
+    // ========== RENDER ==========
     window.renderApp = function() {
       renderFilters();
       renderPendingList();
       renderCompletedList();
       updateCounts();
-    }
+    };
 
     function renderFilters() {
       const container = document.getElementById('store-filters');
       const stores = [...new Set(items.filter(i => !i.completed && i.store).map(i => i.store.trim()))];
-      
+
       let html = `
         <button onclick="window.setFilter('ALL')" class="px-3 py-1 text-xs rounded-full font-semibold transition-all ${
           currentFilter === 'ALL' ? 'bg-emerald-600 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
@@ -254,7 +315,7 @@
     window.setFilter = function(store) {
       currentFilter = store;
       window.renderApp();
-    }
+    };
 
     function renderPendingList() {
       const container = document.getElementById('pending-list');
@@ -327,6 +388,7 @@
       document.getElementById('completed-count').innerText = items.filter(i => i.completed).length;
     }
 
+    // ========== CRUD ==========
     window.handleFormSubmit = async function(e) {
       e.preventDefault();
       const idInput = document.getElementById('editing-id').value;
@@ -346,14 +408,15 @@
             qty: qtyInput,
             store: storeInput,
             completed: false,
-            createdAt: new Date().toISOString()
+            createdAt: new Date().toISOString(),
+            createdBy: auth.currentUser ? auth.currentUser.uid : null
           });
         }
         window.resetForm();
       } catch (err) {
         alert("Error al guardar en Firebase: " + err.message);
       }
-    }
+    };
 
     window.editItem = function(id) {
       const item = items.find(i => i.id === id);
@@ -365,7 +428,7 @@
       document.getElementById('btn-save').innerText = 'Actualizar Artículo';
       document.getElementById('btn-cancel').classList.remove('hidden');
       window.scrollTo({ top: document.getElementById('item-form').offsetTop - 80, behavior: 'smooth' });
-    }
+    };
 
     window.resetForm = function() {
       document.getElementById('editing-id').value = '';
@@ -374,7 +437,7 @@
       document.getElementById('item-store').value = '';
       document.getElementById('btn-save').innerText = 'Guardar Producto';
       document.getElementById('btn-cancel').classList.add('hidden');
-    }
+    };
 
     window.duplicateItem = async function(id) {
       const item = items.find(i => i.id === id);
@@ -385,12 +448,13 @@
           qty: item.qty || '',
           store: item.store || '',
           completed: false,
-          createdAt: new Date().toISOString()
+          createdAt: new Date().toISOString(),
+          createdBy: auth.currentUser ? auth.currentUser.uid : null
         });
       } catch (err) {
         alert("Error al duplicar: " + err.message);
       }
-    }
+    };
 
     window.toggleItem = async function(id) {
       const item = items.find(i => i.id === id);
@@ -402,7 +466,7 @@
           alert("Error al actualizar estado: " + err.message);
         }
       }
-    }
+    };
 
     window.deleteItem = async function(id) {
       if (confirm('¿Deseas eliminar este artículo de la base de datos?')) {
@@ -412,7 +476,7 @@
           alert("Error al eliminar: " + err.message);
         }
       }
-    }
+    };
 
     window.toggleCompletedSection = function() {
       const container = document.getElementById('completed-container');
@@ -424,8 +488,9 @@
         container.classList.add('hidden');
         icon.innerText = '▼ Mostrar';
       }
-    }
+    };
 
+    // ========== EXPORT / IMPORT ==========
     window.exportDataJSON = function() {
       if (items.length === 0) {
         alert('No hay productos para respaldar.');
@@ -440,7 +505,7 @@
       document.body.appendChild(a);
       a.click();
       setTimeout(() => a.remove(), 100);
-    }
+    };
 
     window.importDataJSON = async function(event) {
       const file = event.target.files[0];
@@ -456,6 +521,7 @@
           if (confirm(`Se cargarán ${imported.length} elementos a Firebase. ¿Deseas continuar?`)) {
             for (let item of imported) {
               delete item.id;
+              if (!item.createdBy) item.createdBy = auth.currentUser ? auth.currentUser.uid : null;
               await addDoc(collection(db, COLLECTION_NAME), item);
             }
             alert('¡Importación completada con éxito!');
@@ -466,8 +532,9 @@
       };
       reader.readAsText(file);
       event.target.value = '';
-    }
+    };
 
+    // ========== HELPERS ==========
     function escapeHtml(str) {
       return (str || '').replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
     }
